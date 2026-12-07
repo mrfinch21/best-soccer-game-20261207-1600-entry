@@ -37,7 +37,8 @@ function scorerCaps(): DossierCaps {
 function stageHandIn(root: string, out: string): void {
   mkdirSync(out, { recursive: true });
   cpSync(join(root, 'game'), join(out, 'game'), { recursive: true });
-  mkdirSync(join(out, 'screenshots'), { recursive: true });
+  // Only stage screenshots when the source folder is there, so a missing
+  // screenshots/ never leaves an empty folder behind in the output.
   const shots = join(root, 'screenshots');
   if (existsSync(shots)) {
     cpSync(shots, join(out, 'screenshots'), { recursive: true });
@@ -61,7 +62,14 @@ function writeDossier(out: string): boolean {
 
 const root = repoRoot();
 const out = outputDir();
-stageHandIn(root, out);
-if (writeDossier(out)) {
-  console.log(`wrote ${out}/dossier.json`);
+// Fail fast with a plain message when the playable entry point is absent,
+// instead of staging a game folder the scorer cannot open.
+if (!existsSync(join(root, 'game', 'index.html'))) {
+  console.error('main.ts: game/index.html is missing, nothing staged');
+  process.exitCode = 1;
+} else {
+  stageHandIn(root, out);
+  if (writeDossier(out)) {
+    console.log(`wrote ${out}/dossier.json`);
+  }
 }
