@@ -6,6 +6,7 @@
 import { DIFFICULTY, PITCH, SHOOTOUT, TEAMS } from './config.js';
 import { attackGoalX, goalCenterY, goalX } from './players.js';
 import { checkGoal, kickBall, updateBall } from './ball.js';
+import { commentShootoutKick, commentShootoutStart, commentShootoutWinner } from './commentary.js';
 
 // A fresh shootout: no kicks taken, Ember to shoot first, walk-up pause.
 export function createShootoutState() {
@@ -36,6 +37,7 @@ export function startShootout(match) {
   setupShootoutKick(match);
   match.message = 'PENALTY SHOOTOUT';
   match.messageTimer = 1.6;
+  commentShootoutStart(match.commentary, 'home');
 }
 
 // Line the shooter up behind the spot and the keeper on the line.
@@ -211,6 +213,7 @@ function finishShootoutKick(match, result, audio) {
     audio.bounce();
   }
   so.lastResult = result;
+  commentShootoutKick(match.commentary, so.round, so.shooter, match.squads[so.shooter][4].name, result, so.suddenDeath);
   so.pendingResult = null;
   so.stage = 'result';
   so.stageTimer = SHOOTOUT.resultSeconds;
@@ -226,6 +229,7 @@ function advanceShootout(match, audio) {
     so.stageTimer = 0;
     match.message = winner === 'home' ? 'EMBER WIN THE SHOOTOUT' : 'NORTHLIGHT WIN THE SHOOTOUT';
     match.messageTimer = 999;
+    commentShootoutWinner(match.commentary, winner);
     audio.cheer();
     audio.whistle(3);
     return;

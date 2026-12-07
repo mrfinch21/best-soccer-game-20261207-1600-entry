@@ -35,6 +35,16 @@ export function exciteCrowd(crowd) {
   crowd.excitement = 1;
 }
 
+// A shootout kick lifts the stands in proportion to the drama: a goal
+// brings everyone to their feet, a save draws a huge gasp, and a miss
+// only a groan from the side that missed.
+export function burstCrowdForShootout(crowd, result) {
+  if (!crowd) return;
+  if (result === 'goal') crowd.excitement = 1;
+  else if (result === 'saved') crowd.excitement = Math.max(crowd.excitement, 0.75);
+  else if (result === 'miss') crowd.excitement = Math.max(crowd.excitement, 0.4);
+}
+
 export function updateCrowd(crowd, dt) {
   crowd.time += dt;
   crowd.excitement = Math.max(0, crowd.excitement - CROWD.excitementDecay * dt);

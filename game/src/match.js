@@ -6,6 +6,7 @@ import { createBall, checkGoal, kickBall, placeAtCenter, updateBall } from './ba
 import { allPlayers, attackGoalX, buildSquads, clampToPitch, goalCenterY, playerTopSpeed, tickTimers, updateStamina } from './players.js';
 import { drivePlayer, nearestToBall } from './ai.js';
 import { startShootout, stepShootout } from './shootout.js';
+import { commentFullTime, commentGoal, commentKickoff, commentPass, commentSave, commentShot, commentTackle, createCommentary } from './commentary.js';
 import { makeRandom } from './random.js';
 
 // ---------------------------------------------------------------------------
@@ -34,6 +35,8 @@ export function createMatch(seed) {
     shootout: null, // shootout state while phase === 'shootout'
     extended: { homePossession: 0, awayPossession: 0, homeOnTarget: 0, awayOnTarget: 0, homePassesMade: 0, awayPassesMade: 0 },
     pendingPass: null, // { target, team, deadline } while a pass is in the air
+    commentary: createCommentary(),
+    goalFlash: null,
   };
 }
 
@@ -52,6 +55,7 @@ export function resetPositions(match, kickoffTeam) {
   forward.homeY = forward.y;
   match.controlled = forward;
   match.controlled.hasBall = true;
+  match.goalFlash = null;
 }
 
 export function startMatch(match) {
@@ -60,12 +64,15 @@ export function startMatch(match) {
   match.clock = 0;
   match.score = { home: 0, away: 0 };
   match.lastScorer = null;
+  match.goalFlash = null; // a fresh match has no goal to flash
   match.stats = { homeShots: 0, awayShots: 0, homePasses: 0, awayPasses: 0 };
   match.extended = { homePossession: 0, awayPossession: 0, homeOnTarget: 0, awayOnTarget: 0, homePassesMade: 0, awayPassesMade: 0 };
   match.pendingPass = null;
   match.mode = 'match';
   match.shootout = null;
   resetPositions(match, 'home');
+  match.commentary = createCommentary();
+  commentKickoff(match.commentary, match.clock, 'home');
   match.message = 'KICK OFF';
   match.messageTimer = 1.4;
 }
@@ -140,6 +147,7 @@ function resolvePendingPass(match) {
   if (pending.target.hasBall) {
     if (pending.team === 'home') match.extended.homePassesMade++;
     else match.extended.awayPassesMade++;
+    commentPass(match.commentary, match.clock, pending.team, pending.target.name);
     match.pendingPass = null;
     return;
   }
@@ -175,6 +183,7 @@ function tryShoot(match, audio) {
   kickBall(match.ball, me.x, me.y, gx, corner, speed, 120 + power * 90);
   recordKick(match, me, me.team === 'home' ? 'homeShots' : 'awayShots');
   recordShotOnTarget(match, me.team);
+  commentShot(match.commentary, match.clock, me.team, me.name, true);
   audio.kick(power);
 }
 
@@ -188,6 +197,7 @@ function tryTackle(player, ball, match) {
   const gx = attackGoalX(player.team);
   kickBall(ball, player.x, player.y, gx, ball.y + (match.rng.next() - 0.5) * 200, 380, 0);
   ball.lastTouch = player.team;
+  commentTackle(match.commentary, match.clock, player.name);
   return true;
 }
 
@@ -257,6 +267,7 @@ function parryKeeperSaves(match, audio) {
     match.ball.vy = (match.rng.next() - 0.5) * 560;
     match.ball.vz = 130;
     match.ball.lastTouch = keeper.team;
+    commentSave(match.commentary, match.clock, keeper.team, keeper.name);
     audio.bounce();
   }
 }
@@ -269,6 +280,7 @@ function endMatch(match, audio) {
   match.phase = 'fulltime';
   match.message = 'FULL TIME';
   match.messageTimer = 999;
+  commentFullTime(match.commentary, match.clock, match.score);
   audio.whistle(3);
 }
 
@@ -281,6 +293,8 @@ function celebrateGoal(match, scorerTeam, audio) {
   match.phaseTimer = MATCH.goalPauseSeconds;
   match.message = 'GOAL!';
   match.messageTimer = MATCH.goalPauseSeconds;
+  commentGoal(match.commentary, match.clock, scorerTeam, scorer.name);
+  match.goalFlash = { name: scorer.name, clock: match.clock, team: scorerTeam };
   audio.cheer();
   audio.whistle(1);
 }
@@ -397,6 +411,7 @@ function aiAttack(match, p, audio, dt) {
     kickBall(match.ball, p.x, p.y, gx, aimY, 680 + match.rng.next() * 140, 130);
     recordKick(match, p, 'awayShots');
     if (!miss) recordShotOnTarget(match, 'away');
+    commentShot(match.commentary, match.clock, 'away', p.name, !miss);
     audio.kick(0.7);
   } else if (p.kickTimer <= 0 && match.rng.next() < dt * 0.5) {
     const mate = pickPassTarget(match, p, gx, goalCenterY());

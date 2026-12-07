@@ -41,6 +41,7 @@ You always steer the Ember player carrying the ball — or, when it is loose, th
 - `game/src/match.js` — title, kickoff, play, goal, full time; score and clock
 - `game/src/shootout.js` — penalty shootout: kicks, keeper dives, sudden death
 - `game/src/crowd.js` — the stands, excitement, confetti
+- `game/src/commentary.js` — the live ticker: kickoff, passes, shots, saves, goals, shootout kicks
 - `game/src/render.js` — pitch, goals, players, ball, scoreboard, banners
 - `game/src/shots.js` — deterministic screenshot presets
 - `game/src/main.js` — boot and the game loop
@@ -60,6 +61,13 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - Shooting for Ember: **A** aims left, **D** aims right, **W/S** centre, **Z** shoots. Keeping against Northlight: **A/D** dive, **Z** lets them shoot — or wait out the second.
 - The keeper reads the aim: a dive on the right side saves a little more than half the time, and the odds bend with difficulty — **1** Easy, **2** Normal, **3** Hard on the title screen (`?difficulty=easy|normal|hard` works too). Normal is the tuned match, unchanged.
 - Full time now also shows possession, pass accuracy and shots on target, tracked across the match.
+
+## Live commentary feed
+
+- A minute-stamped ticker runs along the bottom of the pitch during play: kickoff, completed passes, tackles, shots, saves, goals, full time, and every kick of a penalty shootout get a line, with the flavor text rotating so the same call never reads the same twice in a row.
+- Goals also flash a gold strip under the GOAL! banner naming the scorer, the minute, and the new score.
+- A shootout kick lifts the crowd in proportion to the drama — a goal brings everyone to their feet, a save draws a gasp, a miss only a groan.
+- The ticker never changes how a match plays: its flavor rotation runs on its own counter, never on the match random generator, and the screenshot presets stage a match with an empty feed, so `?shot=start/play/end` render exactly as before.
 
 ## Referral
 

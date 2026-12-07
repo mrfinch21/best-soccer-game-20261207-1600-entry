@@ -107,3 +107,18 @@ export const DIFFICULTY = {
   normal: { label: 'Normal', aiReaction: 0.22, keeperReach: 1.0 },
   hard: { label: 'Hard', aiReaction: 0.12, keeperReach: 1.25 },
 };
+
+export const COMMENTARY = {
+  // The live ticker under the pitch: how many lines the feed remembers,
+  // how many the strip shows, and where the strip sits on the 1280x800
+  // frame. The strip never draws in the screenshot presets — those stage
+  // a match with an empty feed, so they render exactly as before.
+  maxLines: 12,
+  visibleLines: 3,
+  stripX: 150,
+  stripY: 656,
+  stripWidth: 980,
+  stripHeight: 62,
+  lineHeight: 15,
+  fontSize: 13,
+};

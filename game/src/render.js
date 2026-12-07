@@ -7,6 +7,8 @@ import { SHOOTOUT } from './config.js';
 import { formatClock } from './match.js';
 import { shootoutPrompt } from './shootout.js';
 import { drawConfetti, drawCrowd } from './crowd.js';
+import { burstCrowdForShootout } from './crowd.js';
+import { commentaryMinute, drawCommentary } from './commentary.js';
 
 const FONT_NUMBER = 'bold 13px system-ui, sans-serif';
 const FONT_SMALL = '12px system-ui, sans-serif';
@@ -386,6 +388,33 @@ function drawFullTime(ctx, match) {
   drawBanner(ctx, headline, sub, winner ? TEAMS[winner].shirt : '#f4f1e8');
 }
 
+// A gold flash under the goal banner: who scored, in which minute, and
+// what the score looks like now. Only the goal phase ever shows it.
+function drawGoalFlash(ctx, match) {
+  const flash = match.goalFlash;
+  if (!flash) return;
+  const w = 620;
+  const h = 36;
+  const x = (VIEW.width - w) / 2;
+  const y = VIEW.height / 2 + 118;
+  ctx.fillStyle = 'rgba(10,16,24,0.88)';
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2;
+  roundRect(ctx, x, y, w, h, 8);
+  ctx.stroke();
+  const teamName = TEAMS[flash.team].name;
+  const lead = match.score.home === match.score.away
+    ? `level the scores at ${match.score.home}–${match.score.away}`
+    : `${teamName} lead ${match.score.home}–${match.score.away}`;
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${flash.name} — ${commentaryMinute(flash.clock)} minute — ${lead}`, VIEW.width / 2, y + h / 2 + 1);
+}
+
 // ---------------------------------------------------------------------------
 // New panels: penalty shootout, extended full-time stats, title difficulty
 // ---------------------------------------------------------------------------
@@ -549,4 +578,9 @@ export function drawGame(ctx, match, crowd, confetti, trail) {
     drawHints(ctx);
   }
   drawOverlay(ctx, match);
+  if (match.phase === 'goal' && match.goalFlash) drawGoalFlash(ctx, match);
+  if (match.commentary && match.phase !== 'title') drawCommentary(ctx, match.commentary);
+  if (match.phase === 'shootout' && match.shootout && match.shootout.stage === 'result' && match.shootout.lastResult) {
+    burstCrowdForShootout(crowd, match.shootout.lastResult);
+  }
 }
