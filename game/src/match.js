@@ -5,6 +5,7 @@ import { BALL, MATCH, PITCH, PLAYER, TEAMS } from './config.js';
 import { createBall, checkGoal, kickBall, placeAtCenter, updateBall } from './ball.js';
 import { allPlayers, attackGoalX, buildSquads, clampToPitch, goalCenterY, playerTopSpeed, tickTimers, updateStamina } from './players.js';
 import { drivePlayer, nearestToBall } from './ai.js';
+import { startShootout, stepShootout } from './shootout.js';
 import { makeRandom } from './random.js';
 
 // ---------------------------------------------------------------------------
@@ -28,6 +29,11 @@ export function createMatch(seed) {
     message: '',
     messageTimer: 0,
     stats: { homeShots: 0, awayShots: 0, homePasses: 0, awayPasses: 0 },
+    mode: 'match', // 'match' | 'shootout'
+    difficulty: 'normal', // 'easy' | 'normal' | 'hard'
+    shootout: null, // shootout state while phase === 'shootout'
+    extended: { homePossession: 0, awayPossession: 0, homeOnTarget: 0, awayOnTarget: 0, homePassesMade: 0, awayPassesMade: 0 },
+    pendingPass: null, // { target, team, deadline } while a pass is in the air
   };
 }
 
@@ -55,6 +61,10 @@ export function startMatch(match) {
   match.score = { home: 0, away: 0 };
   match.lastScorer = null;
   match.stats = { homeShots: 0, awayShots: 0, homePasses: 0, awayPasses: 0 };
+  match.extended = { homePossession: 0, awayPossession: 0, homeOnTarget: 0, awayOnTarget: 0, homePassesMade: 0, awayPassesMade: 0 };
+  match.pendingPass = null;
+  match.mode = 'match';
+  match.shootout = null;
   resetPositions(match, 'home');
   match.message = 'KICK OFF';
   match.messageTimer = 1.4;
@@ -106,6 +116,36 @@ function recordKick(match, player, statKey) {
   match.stats[statKey]++;
 }
 
+// ---------------------------------------------------------------------------
+// Extended full-time stats: possession time, shots on target, completed
+// passes. These only count; they never change how a match plays.
+// ---------------------------------------------------------------------------
+
+function recordShotOnTarget(match, team) {
+  if (team === 'home') match.extended.homeOnTarget++;
+  else match.extended.awayOnTarget++;
+}
+
+function trackExtendedStats(match, dt) {
+  if (match.phase !== 'play') return;
+  if (match.ball.lastTouch === 'home') match.extended.homePossession += dt;
+  else if (match.ball.lastTouch === 'away') match.extended.awayPossession += dt;
+}
+
+// A pass counts as completed when its intended target takes the ball within
+// three seconds of the kick; anything else is a pass that went astray.
+function resolvePendingPass(match) {
+  const pending = match.pendingPass;
+  if (!pending) return;
+  if (pending.target.hasBall) {
+    if (pending.team === 'home') match.extended.homePassesMade++;
+    else match.extended.awayPassesMade++;
+    match.pendingPass = null;
+    return;
+  }
+  if (match.clock > pending.deadline) match.pendingPass = null;
+}
+
 function tryPass(match, audio) {
   const me = match.controlled;
   if (me.kickTimer > 0) return;
@@ -117,6 +157,7 @@ function tryPass(match, audio) {
   const speed = Math.min(BALL.maxPassSpeed, 320 + dist * 0.9);
   kickBall(match.ball, me.x, me.y, target.x, target.y, speed, 0);
   recordKick(match, me, me.team === 'home' ? 'homePasses' : 'awayPasses');
+  match.pendingPass = { target, team: me.team, deadline: match.clock + 3 };
   match.controlled = target;
   target.hasBall = false;
   audio.pass();
@@ -133,6 +174,7 @@ function tryShoot(match, audio) {
   const corner = goalCenterY() + (me.y < goalCenterY() ? 1 : -1) * (52 + match.rng.next() * 18);
   kickBall(match.ball, me.x, me.y, gx, corner, speed, 120 + power * 90);
   recordKick(match, me, me.team === 'home' ? 'homeShots' : 'awayShots');
+  recordShotOnTarget(match, me.team);
   audio.kick(power);
 }
 
@@ -185,6 +227,7 @@ function updatePossession(match) {
     const { player } = nearestToBall(match.squads.home, ball);
     if (player) match.controlled = player;
   }
+  resolvePendingPass(match);
 }
 
 function dribbleBall(match, dt) {
@@ -273,6 +316,24 @@ function stepTitle(match, input, audio) {
     audio.click();
     startMatch(match);
   }
+  // P starts a penalty shootout; 1/2/3 pick the difficulty for it.
+  if (input.pressed && input.pressed.has('p')) {
+    audio.unlock();
+    audio.click();
+    startShootout(match);
+  }
+  if (input.pressed && input.pressed.has('1')) {
+    match.difficulty = 'easy';
+    audio.click();
+  }
+  if (input.pressed && input.pressed.has('2')) {
+    match.difficulty = 'normal';
+    audio.click();
+  }
+  if (input.pressed && input.pressed.has('3')) {
+    match.difficulty = 'hard';
+    audio.click();
+  }
 }
 
 function stepFullTime(match, input, audio) {
@@ -335,12 +396,14 @@ function aiAttack(match, p, audio, dt) {
       : goalCenterY() + side * (55 + match.rng.next() * 15);
     kickBall(match.ball, p.x, p.y, gx, aimY, 680 + match.rng.next() * 140, 130);
     recordKick(match, p, 'awayShots');
+    if (!miss) recordShotOnTarget(match, 'away');
     audio.kick(0.7);
   } else if (p.kickTimer <= 0 && match.rng.next() < dt * 0.5) {
     const mate = pickPassTarget(match, p, gx, goalCenterY());
     if (mate) {
       kickBall(match.ball, p.x, p.y, mate.x, mate.y, 420, 0);
       recordKick(match, p, 'awayPasses');
+      match.pendingPass = { target: mate, team: 'away', deadline: match.clock + 3 };
       audio.pass();
     }
   }
@@ -373,6 +436,7 @@ function stepPlay(match, input, audio, dt) {
   stepControlled(match, input, audio, dt);
   stepAi(match, audio, dt);
   updatePossession(match);
+  trackExtendedStats(match, dt);
   dribbleBall(match, dt);
   // Ball physics, then the goal test.
   updateBall(match.ball, dt);
@@ -389,6 +453,10 @@ export function updateMatch(match, input, audio, dt) {
   }
   if (match.phase === 'fulltime') {
     stepFullTime(match, input, audio);
+    return;
+  }
+  if (match.phase === 'shootout') {
+    stepShootout(match, input, audio, dt);
     return;
   }
   match.clock += dt;

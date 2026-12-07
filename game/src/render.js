@@ -3,7 +3,9 @@
 // shadow and trail, the scoreboard and clock, and the banners that announce
 // a goal or the end of the match.
 import { BALL, PITCH, PLAYER, TEAMS, VIEW } from './config.js';
+import { SHOOTOUT } from './config.js';
 import { formatClock } from './match.js';
+import { shootoutPrompt } from './shootout.js';
 import { drawConfetti, drawCrowd } from './crowd.js';
 
 const FONT_NUMBER = 'bold 13px system-ui, sans-serif';
@@ -385,6 +387,132 @@ function drawFullTime(ctx, match) {
 }
 
 // ---------------------------------------------------------------------------
+// New panels: penalty shootout, extended full-time stats, title difficulty
+// ---------------------------------------------------------------------------
+
+// One dot per kick taken, green for a goal and red for a save or a miss;
+// empty dots are the kicks still to come.
+function drawShootoutKickDots(ctx, so, px, py) {
+  const slots = Math.max(SHOOTOUT.kicksPerSide, so.round);
+  const homeKicks = so.kicks.filter((kick) => kick.team === 'home');
+  const awayKicks = so.kicks.filter((kick) => kick.team === 'away');
+  const rows = [
+    { kicks: homeKicks, y: py + 78, label: TEAMS.home.short },
+    { kicks: awayKicks, y: py + 102, label: TEAMS.away.short },
+  ];
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  for (const row of rows) {
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(row.label, px + 18, row.y);
+    const totalW = slots * 24;
+    const startX = VIEW.width / 2 - totalW / 2 + 12;
+    for (let i = 0; i < slots; i++) {
+      const kick = row.kicks[i];
+      const cx = startX + i * 24;
+      ctx.beginPath();
+      ctx.arc(cx, row.y, 7, 0, Math.PI * 2);
+      if (!kick) {
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fill();
+      } else if (kick.result === 'goal') {
+        ctx.fillStyle = '#7bc96f';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#e8542f';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.textAlign = 'center';
+}
+
+// The shootout panel: round, kick dots, live score, and what to press.
+function drawShootoutOverlay(ctx, match) {
+  const so = match.shootout;
+  if (!so) return;
+  const panelW = 620;
+  const panelH = 150;
+  const px = (VIEW.width - panelW) / 2;
+  const py = 58;
+  ctx.fillStyle = 'rgba(10,16,24,0.88)';
+  roundRect(ctx, px, py, panelW, panelH, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 2;
+  roundRect(ctx, px, py, panelW, panelH, 12);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 22px system-ui, sans-serif';
+  const roundLabel = so.suddenDeath ? `SUDDEN DEATH — ROUND ${so.round}` : `ROUND ${so.round} OF ${SHOOTOUT.kicksPerSide}`;
+  ctx.fillText(`PENALTY SHOOTOUT — ${roundLabel}`, VIEW.width / 2, py + 24);
+  ctx.fillStyle = '#cfe3ff';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.fillText(`${TEAMS.home.short} ${so.homeScore} — ${so.awayScore} ${TEAMS.away.short}`, VIEW.width / 2, py + 52);
+  drawShootoutKickDots(ctx, so, px, py);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillText(shootoutPrompt(so), VIEW.width / 2, py + panelH - 20);
+  // A gold arrow on the goal mouth marks where the human is aiming.
+  if (so.stage === 'aim' && so.shooter === 'home') {
+    const gy = PITCH.y + PITCH.height / 2 + so.aim * SHOOTOUT.aimOffset;
+    const gx = PITCH.x + PITCH.width + 8;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - 9);
+    ctx.lineTo(gx + 12, gy);
+    ctx.lineTo(gx, gy + 9);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// Possession, pass accuracy and shots on target under the full-time banner.
+function drawExtendedStats(ctx, match) {
+  const ext = match.extended;
+  const totalPoss = ext.homePossession + ext.awayPossession;
+  const homePossPct = totalPoss > 0 ? Math.round((ext.homePossession / totalPoss) * 100) : 50;
+  const homePassPct = match.stats.homePasses > 0 ? Math.round((ext.homePassesMade / match.stats.homePasses) * 100) : 100;
+  const awayPassPct = match.stats.awayPasses > 0 ? Math.round((ext.awayPassesMade / match.stats.awayPasses) * 100) : 100;
+  const w = 720;
+  const h = 58;
+  const x = (VIEW.width - w) / 2;
+  const y = VIEW.height / 2 + 92;
+  ctx.fillStyle = 'rgba(10,16,24,0.88)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1;
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    `Possession ${homePossPct}% – ${100 - homePossPct}%   •   Pass accuracy ${homePassPct}% (${ext.homePassesMade}/${match.stats.homePasses}) – ${awayPassPct}% (${ext.awayPassesMade}/${match.stats.awayPasses})   •   On target ${ext.homeOnTarget} – ${ext.awayOnTarget}`,
+    VIEW.width / 2, y + h / 2,
+  );
+}
+
+// The difficulty line under the title, only when it is not Normal — so the
+// plain title screen renders exactly as before.
+function drawTitleModeHint(ctx, match) {
+  ctx.fillStyle = '#ffd166';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const label = match.difficulty === 'easy' ? 'Easy' : match.difficulty === 'hard' ? 'Hard' : 'Normal';
+  ctx.fillText(`Difficulty: ${label} — press 1 Easy · 2 Normal · 3 Hard · P for a penalty shootout`, VIEW.width / 2, 496);
+}
+
+// ---------------------------------------------------------------------------
 // The frame
 // ---------------------------------------------------------------------------
 
@@ -395,8 +523,12 @@ function drawOverlay(ctx, match) {
     drawBanner(ctx, 'KICK OFF', 'Ember Coast to start', '#eaf3ff');
   } else if (match.phase === 'title') {
     drawTitle(ctx, match);
+    if (match.difficulty !== 'normal') drawTitleModeHint(ctx, match);
+  } else if (match.phase === 'shootout') {
+    drawShootoutOverlay(ctx, match);
   } else if (match.phase === 'fulltime') {
     drawFullTime(ctx, match);
+    if (match.extended && match.extended.homePossession + match.extended.awayPossession > 0) drawExtendedStats(ctx, match);
   }
 }
 

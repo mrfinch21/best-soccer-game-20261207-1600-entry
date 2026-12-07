@@ -16,6 +16,7 @@ node serve.ts
 - **X or left click** — pass to the teammate you are facing, or toward the mouse
 - **Z, Space, or right click** — shoot for the far corner; the ball climbs and dips
 - **Enter** — kick off · **R** — play again after full time
+- **P** — penalty shootout from the title screen · **1 / 2 / 3** — Easy / Normal / Hard difficulty for the shootout
 
 You always steer the Ember player carrying the ball — or, when it is loose, the Ember player closest to it. Your teammates keep a formation that shifts with the play, press when possession is lost, and make runs to support you. The opposition does the same, and each keeper guards his line, rushes loose balls, and beats shots back into play.
 
@@ -38,6 +39,7 @@ You always steer the Ember player carrying the ball — or, when it is loose, th
 - `game/src/ball.js` — ball physics, rising shots, goal-line test
 - `game/src/ai.js` — team brains: chase, support, keeper
 - `game/src/match.js` — title, kickoff, play, goal, full time; score and clock
+- `game/src/shootout.js` — penalty shootout: kicks, keeper dives, sudden death
 - `game/src/crowd.js` — the stands, excitement, confetti
 - `game/src/render.js` — pitch, goals, players, ball, scoreboard, banners
 - `game/src/shots.js` — deterministic screenshot presets
@@ -51,6 +53,13 @@ You always steer the Ember player carrying the ball — or, when it is loose, th
 ```bash
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
+
+## Penalty shootout & difficulty
+
+- **P** on the title screen — or open the game with `?mode=shootout` — starts a penalty shootout: five kicks a side, alternating, sudden death when level after five each.
+- Shooting for Ember: **A** aims left, **D** aims right, **W/S** centre, **Z** shoots. Keeping against Northlight: **A/D** dive, **Z** lets them shoot — or wait out the second.
+- The keeper reads the aim: a dive on the right side saves a little more than half the time, and the odds bend with difficulty — **1** Easy, **2** Normal, **3** Hard on the title screen (`?difficulty=easy|normal|hard` works too). Normal is the tuned match, unchanged.
+- Full time now also shows possession, pass accuracy and shots on target, tracked across the match.
 
 ## Referral
 

@@ -6,6 +6,7 @@ import { VIEW } from './config.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createMatch, updateMatch } from './match.js';
+import { startShootout } from './shootout.js';
 import { createConfetti, createCrowd, exciteCrowd, updateConfetti, updateCrowd } from './crowd.js';
 import { drawGame } from './render.js';
 import { applyEndShot, applyPlayShot, applyStartShot, parseShot } from './shots.js';
@@ -30,6 +31,16 @@ if (shot === 'start') applyStartShot(match);
 else if (shot === 'play') applyPlayShot(match, crowd);
 else if (shot === 'end') applyEndShot(match, crowd);
 if (shot) frozen = true;
+
+// ?mode=shootout opens straight into the penalty shootout, and
+// ?difficulty=easy|normal|hard picks the shootout difficulty up front.
+const modeParams = new URLSearchParams(window.location.search);
+const startMode = modeParams.get('mode');
+const startDifficulty = modeParams.get('difficulty');
+if (startDifficulty === 'easy' || startDifficulty === 'normal' || startDifficulty === 'hard') {
+  match.difficulty = startDifficulty;
+}
+if (!shot && startMode === 'shootout') startShootout(match);
 
 function step(dt) {
   const prevPhase = match.phase;

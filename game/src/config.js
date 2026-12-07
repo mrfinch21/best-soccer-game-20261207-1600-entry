@@ -84,3 +84,26 @@ export const CROWD = {
   dotsPerRow: 92,
   excitementDecay: 0.35,
 };
+
+export const SHOOTOUT = {
+  // Five kicks a side, then sudden death; the keeper reads the aim and
+  // dives, and a dive on the right side can still be beaten.
+  kicksPerSide: 5,
+  spotDistance: 92, // penalty spot from the goal line, matches the pitch marking
+  aimOffset: 52, // how far off centre a placed kick goes
+  keeperDiveDistance: 58, // how far sideways a diving keeper travels
+  baseSaveChance: 0.55, // save odds when the dive reads the aim, before difficulty
+  aiMissChance: 0.15, // how often the AI shooter drags a kick wide
+  setupSeconds: 0.9, // walk-up pause before each kick
+  aimSeconds: 1.1, // how long the human keeper has to pick a dive
+  resultSeconds: 1.6, // how long a kick result stays on screen
+  flightTimeoutSeconds: 2.5, // safety net: never let a kick hang in the air
+};
+
+export const DIFFICULTY = {
+  // Difficulty only bends the shootout keeper and the AI's read on the
+  // shooter; 'normal' matches the tuned match exactly.
+  easy: { label: 'Easy', aiReaction: 0.35, keeperReach: 0.8 },
+  normal: { label: 'Normal', aiReaction: 0.22, keeperReach: 1.0 },
+  hard: { label: 'Hard', aiReaction: 0.12, keeperReach: 1.25 },
+};
